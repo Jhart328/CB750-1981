@@ -4,13 +4,21 @@
 // Visual references: Honda 1981 CB750 K/C/F addendum; stock CB750K archive photos
 // (https://bringatrailer.com/listing/1981-honda-cb750k-6/). No third-party model,
 // photograph, or texture is incorporated. Not factory CAD or a repair drawing.
-export function buildRealisticBike({T,part,mesh,M}) {
+export function buildRealisticBike({T,part:registerPart,mesh:registerMesh,M}) {
+  const localParts=[];
+  const part=(...args)=>{const p=registerPart(...args);localParts.push(p);return p};
+  // Stage local sub-meshes; consolidate by material at the end of the build so
+  // mobile devices do not need to submit a draw call per bolt or spoke.
+  const mesh=(p,geometry,material,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{
+    let o=new T.Mesh(geometry,material);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.g.add(o);return o;
+  };
   const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), TAU=Math.PI*2;
   const mat=(color,metalness,roughness,extra={})=>new T.MeshStandardMaterial({color,metalness,roughness,...extra});
   const paint=new T.MeshPhysicalMaterial({color:0x591723,metalness:.52,roughness:.23,clearcoat:1,clearcoatRoughness:.15});
   const polished=mat(0xe0dfd8,.93,.16), satin=mat(0xaeb1af,.73,.39), casting=mat(0x8b9090,.63,.48,{bumpMap:M.cast.bumpMap,bumpScale:.00045});
   const edge=mat(0xc2c6c2,.82,.25), steel=mat(0x656d70,.85,.34), dark=mat(0x212629,.55,.44);
   const black=mat(0x101417,.28,.4), rubber=mat(0x141719,.02,.89,{bumpMap:M.rubber.bumpMap,bumpScale:.00055});
+  const ceramic=mat(0xe5dfcf,0,.42);
   const leather=mat(0x191b1d,0,.72,{bumpMap:M.seat.bumpMap,bumpScale:.00035}), seam=mat(0x353639,.02,.65);
   const gold=mat(0xd3a44a,.68,.31), orange=mat(0xb85425,.45,.35), amber=new T.MeshPhysicalMaterial({color:0xe5a323,metalness:.15,roughness:.24,clearcoat:.9}), redlens=new T.MeshPhysicalMaterial({color:0xae2019,metalness:.05,roughness:.23,clearcoat:1});
   const glass=new T.MeshPhysicalMaterial({color:0xa5b5b5,metalness:.58,roughness:.13,clearcoat:.9});
@@ -192,7 +200,9 @@ export function buildRealisticBike({T,part,mesh,M}) {
   p=part('engine','cams','Camshafts & valve train','A representative pair of camshafts and sixteen valve stems underneath the cover. Exact lift, timing, machining and train layout are not specified.',[.055,.712,0],[0,.33,0]);
   for(let x of [-.06,.06]){c(p,.0095,.0095,.435,steel,x,0,0,'z');for(let z of [-.182,-.132,-.078,-.027,.027,.078,.132,.182]){let o=sphere(p,.017,.023,.011,polished,x,.005,z);o.rotation.z=z*10;rod(p,[x,-.014,z],[x,-.065,z],.0035,steel,12);c(p,.013,.013,.003,edge,x,-.02,z)}}
   p=part('engine','gasket','Valve-cover seal','Representative gasket perimeter between cylinder head and cam cover. Confirm the actual seal and sealant positions in factory documentation.',[.055,.734,0],[0,.44,0]);
-  let seal=[[-.116,-.217],[-.116,.217],[.116,.217],[.116,-.217],[-.116,-.217]].map(([x,z])=>[x,0,z]);pipe(p,seal,.003,M.gasket,42,8);
+  for(let x of [-.116,.116])rod(p,[x,0,-.20],[x,0,.20],.003,M.gasket,10);
+  for(let z of [-.217,.217])rod(p,[-.099,0,z],[.099,0,z],.003,M.gasket,10);
+  for(let x of [-1,1])for(let z of [-1,1]){let pts=[];for(let j=0;j<=12;j++){let a=j/12*Math.PI/2;pts.push([x*(.099+.017*Math.cos(a)),0,z*(.20+.017*Math.sin(a))])}pipe(p,pts,.003,M.gasket,14,8)}
   p=part('engine','cover','Valve / camshaft cover','Double-overhead-cam aluminum cover with sculpted shoulders, long twin lobes and camshaft end caps.',[.055,.752,0],[0,.54,0]);
   slab(p,capsule(.244,.462),.030,.005,casting,0,-.009,0,Math.PI/2);for(let x of [-.06,.06]){
     slab(p,capsule(.121,.438),.050,.013,satin,x,.013,0,Math.PI/2);let dome=sphere(p,.057,.032,.236,satin,x,.025,0);
@@ -202,7 +212,7 @@ export function buildRealisticBike({T,part,mesh,M}) {
   for(let side of [-1,1]){let d=decal('DOHC',256,115,'#26282a','bold 68px Arial');if(d)mesh(p,new T.PlaneGeometry(.064,.024),d,0,.009,side*.242,0,side===1?0:Math.PI)}
   p=part('engine','coverbolts','Cam-cover fasteners','Eight visual fasteners. Do not infer actual count, size, position or torque from this geometry.',[.055,.786,0],[0,.65,0]);for(let x of [-.083,.083])for(let z of [-.183,-.061,.061,.183])bolt(p,x,0,z,'y',.0068);
   p=part('engine','plugs','Spark plugs & ignition leads','Four angled plug insulators, caps and ignition-lead routes; exact installation and firing order not represented.',[.055,.687,0],[.20,.25,0]);
-  for(let z of [-.1575,-.0525,.0525,.1575]){rod(p,[.09,-.008,z],[.128,.016,z],.0063,edge,12);rod(p,[.113,.007,z],[.144,.031,z],.006,mat(0xe5dfcf,0,.42),14);for(let i=0;i<4;i++)sphere(p,.008,.008,.007,mat(0xe5dfcf,0,.42),.126+i*.004,.018+i*.003,z);pipe(p,[[.145,.032,z],[.151,.055,z],[.105,.105,z],[-.010,.136,z*.75],[-.19,.106,z*.70]],.006,rubber,38)}
+  for(let z of [-.1575,-.0525,.0525,.1575]){rod(p,[.09,-.008,z],[.128,.016,z],.0063,edge,12);rod(p,[.113,.007,z],[.144,.031,z],.006,ceramic,14);for(let i=0;i<4;i++)sphere(p,.008,.008,.007,ceramic,.126+i*.004,.018+i*.003,z);pipe(p,[[.145,.032,z],[.151,.055,z],[.105,.105,z],[-.010,.136,z*.75],[-.19,.106,z*.70]],.006,rubber,38)}
   p=part('fuel','carbs','Four Keihin-style CV carburetors','Reference carburetor rack with four cast bodies, float bowls, vacuum caps, intake rubbers and throttle linkage. Internal parts and clearances not modeled.',[-.163,.566,0],[-.28,.11,0]);
   for(let z of [-.1575,-.0525,.0525,.1575]){
     c(p,.036,.039,.073,casting,0,0,z,'x');c(p,.030,.032,.042,rubber,.058,0,z,'x');c(p,.029,.034,.040,rubber,-.066,0,z,'x');for(let x of [-.052,.057])c(p,.033,.033,.003,edge,x,0,z,'x');
@@ -236,6 +246,31 @@ export function buildRealisticBike({T,part,mesh,M}) {
   for(let i=0;i<92;i++){let u=i/92,q=chainCurve.getPointAt(u),t=chainCurve.getTangentAt(u),o=slab(p,capsule(.015,.0075),.004,.001,steel,q.x,q.y,.008);o.rotation.z=Math.atan2(t.y,t.x);c(p,.0025,.0025,.003,edge,q.x,q.y,.013,'z',8)}
   // Gear lever, rear brake pedal and rider/passenger footrests.
   for(let side of [-1,1]){p=part('drive','controls'+side,side===1?'Foot brake & footrest':'Gear lever & footrest','External foot control and rubber-covered footpeg; operating position is illustrative.',[-.23,.325,side*.18],[-.05,-.06,.15*side]);rod(p,[0,0,0],[0,0,side*.12],.013,rubber,20);for(let i=0;i<7;i++)c(p,.014,.014,.004,seam,0,0,side*(.025+i*.012),'z',14);pipe(p,[[0,0,0],[-.008,-.035,side*.02],[.14,-.045,side*.043],[.155,-.04,side*.065]],.006,polished,25);rod(p,[.15,-.041,side*.055],[.15,-.041,side*.095],.011,rubber,16)}
-  // This module intentionally exports no externally downloaded geometry. Every
-  // assembled mesh belongs to the normal selection/explosion interface.
+  // Consolidate local meshes by material within each selectable part only.
+  // Preserve normal and UV transforms, indexing, all material boundaries, and
+  // the existing part-group pivot used by the explosion slider.
+  function combine(objects){
+    let count=0,indexCount=0;
+    for(let o of objects){let g=o.geometry,n=g.attributes.position.count;count+=n;indexCount+=g.index?g.index.count:n}
+    let pos=new Float32Array(count*3),normal=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=count>65535?new Uint32Array(indexCount):new Uint16Array(indexCount);
+    let v0=0,i0=0;const vec=new T.Vector3(),nrm=new T.Vector3(),normMatrix=new T.Matrix3();
+    for(let o of objects){
+      const g=o.geometry,a=g.attributes.position,b=g.attributes.normal,c=g.attributes.uv;const n=a.count;
+      o.updateMatrix();normMatrix.getNormalMatrix(o.matrix);
+      for(let i=0;i<n;i++){
+        vec.fromBufferAttribute(a,i).applyMatrix4(o.matrix);vec.toArray(pos,(v0+i)*3);
+        if(b){nrm.fromBufferAttribute(b,i).applyMatrix3(normMatrix).normalize();nrm.toArray(normal,(v0+i)*3)}
+        if(c){uvs[(v0+i)*2]=c.getX(i);uvs[(v0+i)*2+1]=c.getY(i)}
+      }
+      const num=g.index?g.index.count:n;for(let i=0;i<num;i++)indices[i0+i]=v0+(g.index?g.index.getX(i):i);
+      v0+=n;i0+=num;
+    }
+    let result=new T.BufferGeometry();result.setAttribute('position',new T.BufferAttribute(pos,3));result.setAttribute('normal',new T.BufferAttribute(normal,3));result.setAttribute('uv',new T.BufferAttribute(uvs,2));result.setIndex(new T.BufferAttribute(indices,1));result.computeBoundingBox();result.computeBoundingSphere();return result;
+  }
+  for(let partEntry of localParts){
+    const groups=new Map(),children=[...partEntry.g.children];for(let o of children){if(!groups.has(o.material))groups.set(o.material,[]);groups.get(o.material).push(o)}
+    for(let [material,objects] of groups){let geo=combine(objects);registerMesh(partEntry,geo,material);for(let o of objects){partEntry.g.remove(o);o.geometry.dispose()}}
+  }
+  // All final meshes are registered through the application's pickable helper;
+  // no third-party models or photographs are incorporated.
 }
